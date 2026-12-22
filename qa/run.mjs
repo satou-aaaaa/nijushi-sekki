@@ -82,7 +82,16 @@ const FIRST_DAY = '[["kisetsu|7","namae|11-1","tsugi|1","hi|2027-15","onaji|1"],
     if (k === "chuki") { const want = t.includes("「中気」"); if (!isN(P.ans) || chu(P.ans) !== want || P.opts.filter((o) => chu(o) === want).length !== 1) why.push("節気と中気"); }
     if (k === "kankaku") { const a = BYN[ns[0]], b = BYN[ns[1]]; if (ns.length !== 2) why.push("間の日数の名前"); else {
       const d1 = days(2026, a[4]); let d2 = days(2026, b[4]); if (d2 <= d1) d2 = days(2027, b[5]); if (P.ans !== (d2 - d1) + "日") why.push(`間の日数（${d2 - d1}日）`); } }
-    if (!P.at || !P.at.length) { if (k !== "zatsu") why.push("暦の輪の印が無い"); }
+    if (k === "kyureki") { // 暦要項の表の月欄：立春から2つずつ（正月節・正月中・二月節…）。T は小寒から始まるので立春からの順に直す
+      const MONS = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"], lab = (n) => { const j = (ord(n) + 3) % 24; return MONS[Math.floor(j / 2)] + (j % 2 === 0 ? "節" : "中"); };
+      if (q.key.includes("|n")) { if (ns.length !== 1 || P.ans !== lab(ns[0]) || !P.opts.every((o) => /^(正月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月)(節|中)$/.test(o))) why.push("旧暦の月の答え"); }
+      else { const m = t.match(/「(.+?)」/); if (!m || !isN(P.ans) || lab(P.ans) !== m[1] || P.opts.filter((o) => lab(o) === m[1]).length !== 1) why.push("旧暦の月から節気"); } }
+    if (k === "zakokei") { const ZD = { 入梅: 80, 半夏生: 100 }, deg = t.match(/(\d+)°/), nm = Object.keys(ZD).find((n) => t.includes("「" + n + "」"));
+      if (nm) { if (P.ans !== ZD[nm] + "°") why.push("雑節の黄経"); }
+      else if (t.startsWith("土用")) { if (![27, 117, 207, 297].includes(parseInt(P.ans)) || P.opts.filter((o) => [27, 117, 207, 297].includes(parseInt(o))).length !== 1) why.push("土用の黄経"); }
+      else if (deg) { const a = Object.keys(ZD).find((n) => ZD[n] === +deg[1]); if (!a || P.ans !== a || P.opts.some((o) => o !== a && ZD[o] === +deg[1])) why.push("黄経から雑節"); }
+      else why.push("雑節の黄経の形"); }
+    if (!P.at || !P.at.length) { if (k !== "zatsu" && k !== "zakokei") why.push("暦の輪の印が無い"); }
     else if (P.at.some((i) => !G.SEKKI[i]) || (isN(P.ans) && !P.at.includes(G.SEKKI.findIndex((x) => x.n === P.ans)))) why.push("暦の輪の印に答えが無い");
     if (why.length) bad.push(q.key + "：" + why.join("・"));
   }
@@ -90,7 +99,7 @@ const FIRST_DAY = '[["kisetsu|7","namae|11-1","tsugi|1","hi|2027-15","onaji|1"],
   check("問題：とことん・練習で出る問題は300問以上（好きなだけ遊んでも、すぐに同じ問題にならない）", all.length >= 300, all.length);
   const per = G.KINDS.map((k) => [k.id, G.keysOf(k.id).length]).filter(([, n]) => n < 20);
   check("問題：どの種類も20問以上ある", per.length === 0, per.join(" "));
-  check("問題：種類は13（やさしい4・ふつう4・むずかしい5）", G.KINDS.length === 13 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "4,4,5", [0, 1, 2].map((l) => G.kindsOf(l).length).join());
+  check("問題：種類は15（やさしい4・ふつう4・むずかしい7。上級に出る種類は6つ以上＝1日3種類を前の日と重ねずに回せる）", G.KINDS.length === 15 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "4,4,7", [0, 1, 2].map((l) => G.kindsOf(l).length).join());
   check("知らない key（constructor など）は問題にしない", G.make("constructor") === null && G.make("__proto__") === null && G.make("toString") === null);
   const longLook = G.KINDS.filter((k) => [...k.look].length > 45).map((k) => k.id);
   check("ヒントは45字以内（やさしい日本語。一文を短く）", !longLook.length, longLook.join(","));
@@ -117,8 +126,16 @@ const FIRST_DAY = '[["kisetsu|7","namae|11-1","tsugi|1","hi|2027-15","onaji|1"],
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
-  check("2か月のうちに13種類が全部出る・前の日と同じ5問の日が無い", cover.size === 13 && sameAsPrev === 0, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
+  check("2か月のうちに15種類が全部出る・前の日と同じ5問の日が無い", cover.size === 15 && sameAsPrev === 0, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   // 過去の日の問題を変えない：はじめの日の5問を控えと比べる（gen.js・BANK を変えたら、ここが落ちる）
+  // 上級が前の日の上級と同じ種類にならない（2026-12-24 から。game-fun の △ 単調：以前は60%）。それ以前の日は前のまま
+  { let ov = 0, nn = 0, pk = null, dup = 0; const kinds = new Set();
+    for (let i = 0; i < 365 * 3; i++) { const d = new Date(Date.parse("2026-12-23") + i * 864e5).toISOString().slice(0, 10), hk = G.hardTags(d).map(kd);
+      if (pk && d > "2026-12-24") { nn++; if (hk.some((k) => pk.includes(k))) ov++; hk.forEach((k) => kinds.add(k)); const dkk = kd(G.dailyTags(d)[4]); if (hk.includes(dkk)) dup++; } pk = hk; }
+    check("上級は前の日の上級と同じ種類が出ない（2026-12-24 から3年分）・7種類とも出る・今日のむずかしいとも重ならない", ov === 0 && dup === 0 && kinds.size === 7, `重なる ${ov}/${nn}日・今日と同じ ${dup}日・${kinds.size}種類`);
+    // 過去の日は変えない：上級を回す前の作り（でたらめに3つ）のままか、2026-11-07〜12-23 の全部の日が、5種類（旧）だけで出来ている
+    let oldBad = 0; for (let i = 0; i < 47; i++) { const d = new Date(Date.parse("2026-11-07") + i * 864e5).toISOString().slice(0, 10); if ([...G.dailyTags(d), ...G.hardTags(d)].some((t) => ["kyureki", "zakokei"].includes(kd(t)))) oldBad++; }
+    check("過去の日（〜2026-12-23）の問題に新しい種類（旧暦の月・雑節の黄経）が混ざらない", oldBad === 0, oldBad); }
   check("過去の日の問題が変わらない（第1回 2026-11-07 の5問と上級）", JSON.stringify([G.dailyTags("2026-11-07"), G.hardTags("2026-11-07")]) === FIRST_DAY, JSON.stringify([G.dailyTags("2026-11-07"), G.hardTags("2026-11-07")]));
 }
 
