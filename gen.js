@@ -149,6 +149,28 @@
     add("onaji", String(i), { scene: Q(`${seasonOf(i)}の節気のうち、「${s.m}」とされるのは？`), opts: [s.n, ...ds.map((x) => x.n)], ans: s.n, src: ["naoj"],
       why: `${s.n}（${s.y}）です。${seasonOf(i)}の${i % 6 + 1}番目の節気で、2026年は${mdText(s.d26)}。` }); });
 
+  // 旧暦の月（暦要項の表の「正月節・正月中」…。節気と中気が1つの月に1つずつ。2026-12-24 以降の日に出る）
+  const MON = ["正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
+  const monOf = (i) => MON[Math.floor(i / 2)] + (i % 2 === 0 ? "節" : "中");
+  SEKKI.forEach((s, i) => { const R = rng(seedOf("gen:kyureki:" + i)), t = i % 2, m = Math.floor(i / 2), mk = (mm, tt) => MON[((mm % 12) + 12) % 12] + (tt ? "中" : "節"), ds = pickN(R, [mk(m, 1 - t), mk(m - 1, t), mk(m + 1, t)], 3);
+    add("kyureki", `n${i}`, { scene: Q(`「${s.n}」を旧暦の月でいうと？（節気は「○月節」、中気は「○月中」）`), opts: [monOf(i), ...ds], ans: monOf(i), src: ["naoj"],
+      why: `${s.n}は「${monOf(i)}」（太陽黄経${s.k}°）。旧暦では、節気と中気が1つの月に1つずつ並びます。` });
+    const R2 = rng(seedOf("gen:kyureki2:" + i)), os = pickN(R2, near(i).map(at), 3);
+    add("kyureki", `m${i}`, { scene: Q(`旧暦で「${monOf(i)}」にあたる節気は？`), opts: [s.n, ...os.map((x) => x.n)], ans: s.n, src: ["naoj"],
+      why: `${monOf(i)}は${s.n}（${s.y}）です。旧暦では、節気と中気が1つの月に1つずつ並びます。` }); });
+  // 雑節の太陽黄経（こよみ用語解説：入梅は黄経80°・半夏生は黄経100°・土用は黄経27°・117°・207°・297°の頃）。2026-12-24 以降の日に出る
+  const ZK = [["入梅", 80, "夏至の約10日前"], ["半夏生", 100, "夏至の約10日後"]];
+  const OTHER = [["彼岸", "節分"], ["彼岸", "土用"], ["節分", "土用"]]; // 入梅・半夏生ではない雑節（黄経80°・100°ではない）
+  for (let v = 0; v < 3; v++) ZK.forEach(([n, k, d], i) => { const R = rng(seedOf(`gen:zakokei:${v}:${i}`)), r = Math.floor(R() * 4), st = [10, 5, 20][v];
+    add("zakokei", `k${v}-${i}`, { scene: Q(`「${n}」は、太陽黄経が何度ごろ？`), opts: [0, 1, 2, 3].map((j) => k + st * (j - r) + "°"), ans: k + "°", src: ["naoj"], fix: 1,
+      why: `${n}は黄経${k}°ごろ。${d}にあたる雑節です（夏至は90°）。` });
+    const os = pickN(R, [ZK[1 - i][0], ...OTHER[v]], 3);
+    add("zakokei", `n${v}-${i}`, { scene: Q(`太陽黄経が${k}°ごろにあたる雑節は？`), opts: [n, ...os], ans: n, src: ["naoj"],
+      why: `${n}は黄経${k}°ごろ。${d}にあたる雑節です。` }); });
+  for (let v = 0; v < 3; v++) [27, 117, 207, 297].forEach((k, i) => { const R = rng(seedOf(`gen:zakokei:d${v}:${i}`)), ds = pickN(R, [0, 80, 90, 100, 135, 180, 270, 45, 225], 3);
+    add("zakokei", `d${v}-${i}`, { scene: Q(`土用の入りは、太陽黄経が何度ごろ？`), opts: [k + "°", ...ds.map((x) => x + "°")], ans: k + "°", src: ["naoj"],
+      why: `土用は黄経27°・117°・207°・297°ごろに入ります。立春・立夏・立秋・立冬の前の約18日間です。` }); });
+
   // 種類：id・難しさ・帳に出す名前・見るところ（ヒント1）
   const KINDS = [
     { id: "imi", lv: 0, name: "どんなころ", look: "名前の漢字に、季節や天気の言葉がかくれています。" },
@@ -164,6 +186,8 @@
     { id: "chuki", lv: 2, name: "節気と中気", look: "立春から数えて、偶数番目が中気です。" },
     { id: "kankaku", lv: 2, name: "間の日数", look: "1つ先へ進むと約15日。いくつ先かを数えます。" },
     { id: "onaji", lv: 2, name: "同じ季節で見分ける", look: "その季節の中で、早い・遅いのどちらの様子か。" },
+    { id: "kyureki", lv: 2, name: "旧暦の月", look: "立春が正月節、雨水が正月中。1つの月に2つずつです。" },
+    { id: "zakokei", lv: 2, name: "雑節の黄経", look: "入梅は夏至（90°）の少し前、半夏生は少し後です。" },
   ];
   B.forEach((q) => { q.lv = KINDS.find((k) => k.id === q.kind).lv; });
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
@@ -179,14 +203,25 @@
   }
   const pickKey = (R, kind) => { const ks = keysOf(kind); return ks[Math.floor(R() * ks.length)]; };
 
-  // 今日の5問（やさしい2・ふつう2・むずかしい1）。種類は重ねない
+  // 2026-12-24 から、上級に出る種類を5つから7つにふやし、前の日と重ならないよう回して選ぶ（上級が前の日と同じ種類 60%。
+  // 4つから3つをでたらめに選ぶと6割重なる）。過去の日の問題は変えない（それまでは前のまま）。
+  const HARD_ROT_FROM = "2026-12-24", OLD_HARD_KINDS = ["kokei", "narabe", "chuki", "kankaku", "onaji"];
+  // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない）
+  function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
+  // part:hardPick:end
+  const hardWin = (date) => hardPick(date, kindsOf(2), kindsOf(1), 3);
+
+  // 今日の5問（やさしい2・ふつう2・むずかしい1）。種類は重ねない。今日のむずかしい1問は、上級の3種類のほかから選ぶ
   function dailyTags(date) {
-    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), m = pickN(R, kindsOf(1), 2), h = pickN(R, kindsOf(2), 1);
+    const R = rng(seedOf("day:" + date)), e = pickN(R, kindsOf(0), 2), m = pickN(R, kindsOf(1), 2);
+    const h = pickN(R, date >= HARD_ROT_FROM ? kindsOf(2).filter((x) => !hardWin(date).includes(x)) : OLD_HARD_KINDS, 1);
     return [...e, ...m, ...h].map((id) => pickKey(R, id));
   }
   // 上級の3問（むずかしいだけ・今日の5問のむずかしいとは別の種類）
   function hardTags(date) {
-    const dh = BANK[dailyTags(date)[4]].kind, R = rng(seedOf("hard:" + date)), h = pickN(R, kindsOf(2).filter((x) => x !== dh), 3);
+    const R = rng(seedOf("hard:" + date));
+    if (date >= HARD_ROT_FROM) return hardWin(date).map((id) => pickKey(R, id));
+    const dh = BANK[dailyTags(date)[4]].kind, h = pickN(R, OLD_HARD_KINDS.filter((x) => x !== dh), 3);
     return h.map((id) => pickKey(R, id));
   }
 
